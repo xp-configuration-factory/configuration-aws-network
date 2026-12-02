@@ -102,12 +102,8 @@ spec:
                           type: private
                           cidrBlock: 192.168.192.0/18
                   required:
-                    - managementPolicies
-                    - providerConfigName
                     - id
                     - region
-                    - subnets
-                    - vpcCidrBlock
                   type: object
               required:
                 - parameters
