@@ -12,6 +12,19 @@ spec:
     - name: v1alpha1
       served: true
       referenceable: true
+      additionalPrinterColumns:
+        - name: Region
+          type: string
+          description: AWS region the network is created in.
+          jsonPath: .spec.parameters.region
+        - name: VPC CIDR
+          type: string
+          description: IPv4 CIDR block of the VPC.
+          jsonPath: .spec.parameters.vpcCidrBlock
+        - name: VPC ID
+          type: string
+          description: AWS ID of the VPC (vpc-...), empty until the VPC has been created.
+          jsonPath: .status.vpcId
       schema:
         openAPIV3Schema:
           type: object
