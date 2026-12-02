@@ -73,13 +73,16 @@ spec:
                         properties:
                           availabilityZone:
                             type: string
+                            description: Name of the availability zone the subnet is created in, for example us-west-2a. It must belong to the region set in spec.parameters.region.
                           type:
                             type: string
+                            description: Whether the subnet is public or private. Public subnets assign public IP addresses to instances on launch and are tagged for external load balancers; private subnets are tagged for internal load balancers.
                             enum:
                               - public
                               - private
                           cidrBlock:
                             type: string
+                            description: IPv4 CIDR block of the subnet, for example 192.168.0.0/18. It must fall within the VPC CIDR block (spec.parameters.vpcCidrBlock) and must not overlap another subnet.
                       description: Subnets to create in the VPC
                       required:
                         - availabilityZone
@@ -113,19 +116,24 @@ spec:
               properties:
                 vpcId:
                   type: string
+                  description: ID of the VPC (vpc-...) as assigned by AWS. Not set until the VPC has been created.
                 subnetIds:
                   type: array
+                  description: AWS IDs (subnet-...) of all subnets created so far, public and private, in the order of spec.parameters.subnets. Subnets that do not exist yet are omitted.
                   items:
                     type: string
                 publicSubnetIds:
                   type: array
+                  description: AWS IDs (subnet-...) of the subnets created so far whose type is public, in the order of spec.parameters.subnets.
                   items:
                     type: string
                 privateSubnetIds:
                   type: array
+                  description: AWS IDs (subnet-...) of the subnets created so far whose type is private, in the order of spec.parameters.subnets.
                   items:
                     type: string
                 securityGroupIds:
                   type: array
+                  description: AWS IDs (sg-...) of the security group that allows PostgreSQL (5432) and MySQL (3306) ingress. It holds one entry, which is an empty string until the security group has been created.
                   items:
                     type: string
