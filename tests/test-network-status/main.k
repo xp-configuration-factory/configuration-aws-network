@@ -3,10 +3,78 @@ import models.io.upbound.awsm.ec2.v1beta2 as ec2v1beta2
 import models.io.upbound.dev.meta.v1alpha1 as metav1alpha1
 import models.io.upbound.platform.aws.v1alpha1 as platformawsv1alpha1
 
+_xr = {
+    apiVersion = "aws.platform.upbound.io/v1alpha1"
+    kind = "Network"
+    metadata = {name = "payments", namespace = "payments-team"}
+    # Neither sorted nor grouped by type: the status keeps this order.
+    spec.parameters = {
+        id = "payments-id"
+        region = "eu-central-1"
+        subnets = [
+            {availabilityZone = "eu-central-1c", type = "private", cidrBlock = "10.20.32.0/20"}
+            {availabilityZone = "eu-central-1b", type = "public", cidrBlock = "10.20.2.0/25"}
+            {availabilityZone = "eu-central-1a", type = "private", cidrBlock = "10.20.16.0/20"}
+            {availabilityZone = "eu-central-1a", type = "public", cidrBlock = "10.20.1.0/24"}
+            {availabilityZone = "eu-central-1a", type = "public", cidrBlock = "10.20.0.0/24"}
+        ]
+    }
+}
+
+# An observed resource; `externalName` None leaves out the annotation, `id` is
+# what status.atProvider reports.
+_observed = lambda resourceKind: str, resourceName: str, externalName: str, id: str -> {str:} {
+    {
+        apiVersion = "ec2.aws.m.upbound.io/v1beta1"
+        kind = resourceKind
+        metadata = {
+            name = "payments-" + resourceName
+            namespace = "payments-team"
+            annotations = {
+                "crossplane.io/composition-resource-name" = resourceName
+                if externalName != None:
+                    "crossplane.io/external-name" = externalName
+            }
+        }
+        spec.forProvider.region = "eu-central-1"
+        status = {
+            if id:
+                atProvider.id = id
+            conditions = [
+                {type = "Ready", status = "True", reason = "Available", lastTransitionTime = "2026-01-01T00:00:00Z"}
+                {type = "Synced", status = "True", reason = "ReconcileSuccess", lastTransitionTime = "2026-01-01T00:00:00Z"}
+            ]
+        }
+    }
+}
+
+_test = lambda name: str, observed: [{str:}], want: {str:} -> metav1alpha1.CompositionTest {
+    metav1alpha1.CompositionTest{
+        metadata.name: "test-network-status-" + name
+        spec= {
+            xr: _xr
+            observedResources: observed
+            assertResources: [
+                {
+                    apiVersion = "aws.platform.upbound.io/v1alpha1"
+                    kind = "Network"
+                    metadata = {name = "payments", namespace = "payments-team"}
+                    status = want
+                }
+            ]
+            compositionPath: "apis/networks/composition.yaml"
+            xrdPath: "apis/networks/definition.yaml"
+            timeoutSeconds: 60
+            validate: False
+        }
+    }
+}
+
+_ready = "(conditions[?type == 'Ready'] | [0].status)"
 
 _items = [
     metav1alpha1.CompositionTest{
-        metadata.name: "test-network"
+        metadata.name: "test-network-status"
         spec= {
             assertResources: [
                 platformawsv1alpha1.Network{
@@ -273,5 +341,58 @@ _items = [
             validate: False
         }
     }
+    # The lists are there from the start, empty; the VPC has no ID yet.
+    _test("nothing-observed", [], {
+        "(vpcId == null)" = True
+        subnetIds = []
+        publicSubnetIds = []
+        privateSubnetIds = []
+        securityGroupIds = [""]
+        "${_ready}" = "False"
+    })
+    # Subnets are reported once they have an external name, the VPC and the
+    # security group once status.atProvider has their ID. The last subnet is not
+    # observed at all.
+    _test("partly-observed", [
+        _observed("VPC", "vpc", "vpc-0f1", None)
+        _observed("SecurityGroup", "sg", "sg-0f2", None)
+        _observed("Subnet", "subnet-eu-central-1a-10-20-1-0-24-public", "subnet-0a4", None)
+        _observed("Subnet", "subnet-eu-central-1a-10-20-16-0-20-private", None, "subnet-0a3")
+        _observed("Subnet", "subnet-eu-central-1b-10-20-2-0-25-public", "", None)
+        _observed("Subnet", "subnet-eu-central-1c-10-20-32-0-20-private", "subnet-0a9", None)
+    ], {
+        "(vpcId == null)" = True
+        subnetIds = ["subnet-0a9", "subnet-0a4"]
+        publicSubnetIds = ["subnet-0a4"]
+        privateSubnetIds = ["subnet-0a9"]
+        securityGroupIds = [""]
+        "${_ready}" = "False"
+    })
+    _test("all-observed", [
+        _observed("VPC", "vpc", "vpc-0e1", "vpc-0e1")
+        _observed("InternetGateway", "igw", "igw-0e2", "igw-0e2")
+        _observed("RouteTable", "rt", "rtb-0e3", "rtb-0e3")
+        _observed("Route", "route", "r-rtb-0e31080289494", "r-rtb-0e31080289494")
+        _observed("SecurityGroup", "sg", "sg-0e4", "sg-0e4")
+        _observed("SecurityGroupRule", "sgr-postgres", "sgrule-0e5", "sgrule-0e5")
+        _observed("SecurityGroupRule", "sgr-mysql", "sgrule-0e6", "sgrule-0e6")
+        _observed("Subnet", "subnet-eu-central-1c-10-20-32-0-20-private", "subnet-0b9", "subnet-0b9")
+        _observed("Subnet", "subnet-eu-central-1b-10-20-2-0-25-public", "subnet-0b8", "subnet-0b8")
+        _observed("Subnet", "subnet-eu-central-1a-10-20-16-0-20-private", "subnet-0b7", "subnet-0b7")
+        _observed("Subnet", "subnet-eu-central-1a-10-20-1-0-24-public", "subnet-0b4", "subnet-0b4")
+        _observed("Subnet", "subnet-eu-central-1a-10-20-0-0-24-public", "subnet-0b5", "subnet-0b5")
+        _observed("RouteTableAssociation", "rta-eu-central-1c-10-20-32-0-20-private", "rtbassoc-0c1", "rtbassoc-0c1")
+        _observed("RouteTableAssociation", "rta-eu-central-1b-10-20-2-0-25-public", "rtbassoc-0c2", "rtbassoc-0c2")
+        _observed("RouteTableAssociation", "rta-eu-central-1a-10-20-16-0-20-private", "rtbassoc-0c3", "rtbassoc-0c3")
+        _observed("RouteTableAssociation", "rta-eu-central-1a-10-20-1-0-24-public", "rtbassoc-0c4", "rtbassoc-0c4")
+        _observed("RouteTableAssociation", "rta-eu-central-1a-10-20-0-0-24-public", "rtbassoc-0c5", "rtbassoc-0c5")
+    ], {
+        vpcId = "vpc-0e1"
+        subnetIds = ["subnet-0b9", "subnet-0b8", "subnet-0b7", "subnet-0b4", "subnet-0b5"]
+        publicSubnetIds = ["subnet-0b8", "subnet-0b4", "subnet-0b5"]
+        privateSubnetIds = ["subnet-0b9", "subnet-0b7"]
+        securityGroupIds = ["sg-0e4"]
+        "${_ready}" = "True"
+    })
 ]
 items= _items
