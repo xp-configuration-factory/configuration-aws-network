@@ -12,6 +12,15 @@ oxr = platformawsv1alpha1.Network{
     **_oxrRaw
     spec = {k: v for k, v in _oxrRaw.spec if k != "crossplane"}
 }
+
+# The subnets the XR lists, and no more. The model carries the XRD's default
+# subnets, and KCL merges the XR's list into them by index instead of replacing
+# them, so a list shorter than the default comes back filled up with the rest of
+# it. Cut off that rest. The entries themselves stay as merged: one that omits a
+# field has it from the default at its position, and its name depends on it.
+_listedSubnets = _oxrRaw.spec.parameters.subnets
+_subnets = oxr.spec.parameters.subnets[:len(_listedSubnets)] if _listedSubnets not in [None, Undefined] else oxr.spec.parameters.subnets
+
 _ocds = option("params").ocds
 _dxr = option("params").dxr
 dcds = option("params").dcds
@@ -71,8 +80,8 @@ _formatSubnet = lambda s = dict -> str {
 # route-table-association names are derived from spec.parameters.subnets, so the
 # valid set depends on the caller and cannot be enumerated in the XRD schema -
 # which is why externalNames is an open map and is validated here instead.
-_subnetKeys = ["subnet-" + _formatSubnet(s) for s in oxr.spec.parameters.subnets or []]
-_rtaKeys = ["rta-" + _formatSubnet(s) for s in oxr.spec.parameters.subnets or []]
+_subnetKeys = ["subnet-" + _formatSubnet(s) for s in _subnets]
+_rtaKeys = ["rta-" + _formatSubnet(s) for s in _subnets]
 _externalNameKeys = ["vpc", "igw", "rt", "route", "sg", "sgr-postgres", "sgr-mysql"] + _subnetKeys + _rtaKeys
 
 # Fail loudly on an unknown key. Silently ignoring one would leave that resource
@@ -100,7 +109,7 @@ createdSubnets = [
                 name = "subnet-" + _formatSubnet(s)
                 type = s.type
             }
-            for s in oxr.spec.parameters.subnets
+            for s in _subnets
         ]
     ] if createdSubnet.id != None
 ]
@@ -172,7 +181,7 @@ _items = [
                 availabilityZone = s.availabilityZone
             }
         }
-    } for s in oxr.spec.parameters.subnets
+    } for s in _subnets
 ] + [
     ec2v1beta1.RouteTableAssociation{
         metadata = _metadata("rta-" + _formatSubnet(s)) | {
@@ -198,7 +207,7 @@ _items = [
                 }
             }
         }
-    } for s in oxr.spec.parameters.subnets
+    } for s in _subnets
 ] + [
     ec2v1beta1.RouteTable{
         metadata = _metadata("rt") | {

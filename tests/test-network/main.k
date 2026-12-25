@@ -678,8 +678,7 @@ _items = [
             {key = "eu-central-1b-10-20-2-0-25-public", zone = "eu-central-1b", cidr = "10.20.2.0/25", access = "public"}
         ]
     })
-    # Subnets of one type only. Four each, because the function fills up a
-    # shorter list with the default subnets.
+    # Subnets of one type only.
     _test("public-only", {
         id = "edge-id"
         region = "ap-southeast-2"
@@ -720,6 +719,71 @@ _items = [
             {key = "us-east-1b-192-168-24-0-21-private", zone = "us-east-1b", cidr = "192.168.24.0/21", access = "private"}
             {key = "us-east-1d-192-168-32-0-21-private", zone = "us-east-1d", cidr = "192.168.32.0/21", access = "private"}
             {key = "us-east-1a-192-168-40-0-21-private", zone = "us-east-1a", cidr = "192.168.40.0/21", access = "private"}
+        ]
+    })
+    # Fewer subnets than the XRD's default has: none of the default ones is added.
+    _test("one-public-subnet", {
+        id = "bastion-id"
+        region = "ap-southeast-2"
+        subnets = [
+            {availabilityZone = "ap-southeast-2c", type = "public", cidrBlock = "192.168.48.0/22"}
+        ]
+    }, expected.Expected{
+        xrName = "bastion"
+        namespace = "bastion-team"
+        id = "bastion-id"
+        region = "ap-southeast-2"
+        subnets = [
+            {key = "ap-southeast-2c-192-168-48-0-22-public", zone = "ap-southeast-2c", cidr = "192.168.48.0/22", access = "public"}
+        ]
+    })
+    _test("one-private-subnet", {
+        id = "batch-id"
+        region = "ca-central-1"
+        subnets = [
+            {availabilityZone = "ca-central-1b", type = "private", cidrBlock = "192.168.56.0/21"}
+        ]
+    }, expected.Expected{
+        xrName = "batch"
+        namespace = "batch-team"
+        id = "batch-id"
+        region = "ca-central-1"
+        subnets = [
+            {key = "ca-central-1b-192-168-56-0-21-private", zone = "ca-central-1b", cidr = "192.168.56.0/21", access = "private"}
+        ]
+    })
+    # An empty list is a choice too, unlike a list that isn't set.
+    _test("no-subnets", {
+        id = "empty-id"
+        region = "sa-east-1"
+        subnets = []
+    }, expected.Expected{
+        xrName = "empty"
+        namespace = "empty-team"
+        id = "empty-id"
+        region = "sa-east-1"
+        subnets = []
+    })
+    # A subnet that omits its type has the one of the default subnet at its
+    # position, here the third. The type is part of the subnet's name, so another
+    # one would delete and create the subnet.
+    _test("subnet-without-type", {
+        id = "untyped-id"
+        region = "eu-north-1"
+        subnets = [
+            {availabilityZone = "eu-north-1a", type = "public", cidrBlock = "192.168.64.0/22"}
+            {availabilityZone = "eu-north-1b", type = "public", cidrBlock = "192.168.68.0/22"}
+            {availabilityZone = "eu-north-1c", cidrBlock = "192.168.72.0/22"}
+        ]
+    }, expected.Expected{
+        xrName = "untyped"
+        namespace = "untyped-team"
+        id = "untyped-id"
+        region = "eu-north-1"
+        subnets = [
+            {key = "eu-north-1a-192-168-64-0-22-public", zone = "eu-north-1a", cidr = "192.168.64.0/22", access = "public"}
+            {key = "eu-north-1b-192-168-68-0-22-public", zone = "eu-north-1b", cidr = "192.168.68.0/22", access = "public"}
+            {key = "eu-north-1c-192-168-72-0-22-private", zone = "eu-north-1c", cidr = "192.168.72.0/22", access = "private"}
         ]
     })
     # Empty management policies mean the default, an empty provider config name
