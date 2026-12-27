@@ -12,9 +12,9 @@ The core components of a custom API in [Upbound Project](https://docs.upbound.io
 
 In this specific configuration, the AWS Network API contains:
 
-- **an [AWS network](/apis/xnetworks/definition.yaml) custom resource type.**
-- **Composition of the networking resources:** Configured in [/apis/xnetworks/composition.yaml](/apis/xnetworks/composition.yaml), it provisions networking resources in the `upbound-system` namespace.
-- **Embedded Function:**  The Composition logic is encapuslated within [embedded function](/functions/xnetwork/main.k)
+- **an [AWS network](/apis/networks/definition.yaml) custom resource type.**
+- **Composition of the networking resources:** Configured in [/apis/networks/composition.yaml](/apis/networks/composition.yaml), it provisions networking resources in the namespace of the `Network` that requests them.
+- **Embedded Function:**  The Composition logic is encapuslated within an [embedded Go function](/functions/network/)
 
 ## Deployment
 
